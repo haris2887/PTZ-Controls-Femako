@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Femako PTZ Controller — Touch Portal Plugin</title>
+  <meta name="description" content="Native Touch Portal plugin for VISCA over IP PTZ camera control. Pan, Tilt, Zoom, Focus and Preset recall — no scripts needed."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;600;700;900&family=Barlow+Condensed:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0a0a0c;
+      --bg2:       #0f0f13;
+      --bg3:       #16161d;
+      --red:       #e63030;
+      --red-dim:   #9b1f1f;
+      --red-glow:  rgba(230,48,48,0.18);
+      --white:     #f0eeec;
+      --muted:     #7a7880;
+      --border:    rgba(230,48,48,0.15);
+      --card-bg:   rgba(22,22,29,0.95);
+      --mono:      'Share Tech Mono', monospace;
+      --sans:      'Barlow', sans-serif;
+      --condensed: 'Barlow Condensed', sans-serif;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--white);
+      font-family: var(--sans);
+      font-weight: 300;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+
+    /* ── Scanline overlay ───────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.03) 2px,
+        rgba(0,0,0,0.03) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ── Noise texture ──────────────────────────────────────── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      opacity: 0.018;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9998;
+    }
+
+    /* ── NAV ────────────────────────────────────────────────── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2.5rem;
+      height: 56px;
+      background: rgba(10,10,12,0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--red);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .nav-links { display: flex; gap: 2rem; list-style: none; }
+    .nav-links a {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-decoration: none;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--white); }
+
+    /* ── HERO ───────────────────────────────────────────────── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 100px 2.5rem 4rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Red glow blob */
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: 20%; left: -10%;
+      width: 600px; height: 600px;
+      background: radial-gradient(circle, rgba(230,48,48,0.12) 0%, transparent 70%);
+      pointer-events: none;
+      animation: pulse 8s ease-in-out infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { opacity: 0.6; transform: scale(1); }
+      to   { opacity: 1;   transform: scale(1.15); }
+    }
+
+    .hero-badge {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--red);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      opacity: 0;
+      animation: fadeUp 0.6s 0.1s forwards;
+    }
+
+    .hero-badge::before {
+      content: '';
+      display: inline-block;
+      width: 32px; height: 1px;
+      background: var(--red);
+    }
+
+    .hero h1 {
+      font-family: var(--condensed);
+      font-size: clamp(3.5rem, 9vw, 7.5rem);
+      font-weight: 900;
+      line-height: 0.92;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+      margin-bottom: 1.5rem;
+      opacity: 0;
+      animation: fadeUp 0.7s 0.2s forwards;
+    }
+
+    .hero h1 span { color: var(--red); }
+
+    .hero-sub {
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 520px;
+      margin-bottom: 2.5rem;
+      font-weight: 400;
+      opacity: 0;
+      animation: fadeUp 0.7s 0.35s forwards;
+    }
+
+    .hero-actions {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      opacity: 0;
+      animation: fadeUp 0.7s 0.5s forwards;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── BUTTONS ────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.75rem 1.75rem;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      text-decoration: none;
+      border-radius: 2px;
+      transition: all 0.2s;
+      cursor: pointer;
+      border: none;
+    }
+
+    .btn-primary {
+      background: var(--red);
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #ff3a3a;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 32px rgba(230,48,48,0.4);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--white);
+      border: 1px solid rgba(240,238,236,0.2);
+    }
+    .btn-outline:hover {
+      border-color: var(--red);
+      color: var(--red);
+      transform: translateY(-2px);
+    }
+
+    /* ── HERO STATS BAR ─────────────────────────────────────── */
+    .stats-bar {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      display: flex;
+      border-top: 1px solid var(--border);
+      opacity: 0;
+      animation: fadeUp 0.7s 0.7s forwards;
+    }
+
+    .stat {
+      flex: 1;
+      padding: 1.25rem 2.5rem;
+      border-right: 1px solid var(--border);
+    }
+    .stat:last-child { border-right: none; }
+
+    .stat-num {
+      font-family: var(--condensed);
+      font-size: 1.8rem;
+      font-weight: 900;
+      color: var(--red);
+      display: block;
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+
+    /* ── SECTIONS ───────────────────────────────────────────── */
+    section {
+      padding: 6rem 2.5rem;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--red);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .section-label::before {
+      content: '';
+      display: inline-block;
+      width: 24px; height: 1px;
+      background: var(--red);
+    }
+
+    h2 {
+      font-family: var(--condensed);
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: -0.01em;
+      margin-bottom: 3rem;
+      line-height: 1;
+    }
+
+    /* ── FEATURES GRID ──────────────────────────────────────── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+    }
+
+    .feature-card {
+      background: var(--card-bg);
+      padding: 2rem;
+      transition: background 0.2s;
+    }
+    .feature-card:hover { background: var(--bg3); }
+
+    .feature-icon {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    .feature-title {
+      font-family: var(--condensed);
+      font-size: 1.1rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+      color: var(--white);
+    }
+
+    .feature-desc {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* ── ACTIONS TABLE ──────────────────────────────────────── */
+    .actions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .action-pill {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 0.75rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      transition: border-color 0.2s;
+    }
+    .action-pill:hover { border-color: var(--red-dim); }
+
+    .action-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--red);
+      flex-shrink: 0;
+    }
+
+    .action-name {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--white);
+    }
+
+    .action-tag {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 0.6rem;
+      color: var(--red);
+      letter-spacing: 0.1em;
+      background: var(--red-glow);
+      padding: 0.15rem 0.4rem;
+      border-radius: 2px;
+    }
+
+    /* ── INSTALL STEPS ──────────────────────────────────────── */
+    .steps { display: flex; flex-direction: column; gap: 0; }
+
+    .step {
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      gap: 0;
+      position: relative;
+    }
+
+    .step:not(:last-child) .step-line {
+      position: absolute;
+      left: 31px;
+      top: 56px;
+      bottom: 0;
+      width: 1px;
+      background: var(--border);
+    }
+
+    .step-num {
+      width: 64px;
+      padding-top: 1.75rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .step-circle {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      border: 1px solid var(--red);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--red);
+      background: var(--bg);
+      position: relative;
+      z-index: 1;
+      flex-shrink: 0;
+    }
+
+    .step-content {
+      padding: 1.75rem 0 2.5rem 1.5rem;
+    }
+
+    .step-title {
+      font-family: var(--condensed);
+      font-size: 1.1rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--white);
+      margin-bottom: 0.75rem;
+    }
+
+    .step-desc {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* ── CODE BLOCKS ────────────────────────────────────────── */
+    .code-block {
+      background: #0c0c10;
+      border: 1px solid rgba(230,48,48,0.2);
+      border-left: 3px solid var(--red);
+      border-radius: 2px;
+      padding: 1rem 1.25rem;
+      margin: 0.75rem 0;
+      overflow-x: auto;
+    }
+
+    .code-block code {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: #e0dedd;
+      white-space: pre;
+      display: block;
+    }
+
+    .code-comment { color: #555; }
+    .code-cmd     { color: var(--red); }
+    .code-str     { color: #8ec07c; }
+    .code-flag    { color: #fabd2f; }
+
+    .copy-btn {
+      float: right;
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      color: var(--muted);
+      background: none;
+      border: none;
+      cursor: pointer;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0;
+      transition: color 0.2s;
+      margin-left: 1rem;
+      margin-top: -0.1rem;
+    }
+    .copy-btn:hover { color: var(--red); }
+
+    /* ── CALLOUT ────────────────────────────────────────────── */
+    .callout {
+      background: rgba(230,48,48,0.06);
+      border: 1px solid rgba(230,48,48,0.25);
+      border-radius: 2px;
+      padding: 1rem 1.25rem;
+      margin: 1rem 0;
+      font-size: 0.88rem;
+      color: #d0cece;
+      display: flex;
+      gap: 0.75rem;
+      align-items: flex-start;
+    }
+
+    .callout-icon { color: var(--red); flex-shrink: 0; font-size: 0.9rem; margin-top: 0.1rem; }
+
+    .callout-warn {
+      background: rgba(250,189,47,0.05);
+      border-color: rgba(250,189,47,0.25);
+    }
+    .callout-warn .callout-icon { color: #fabd2f; }
+
+    /* ── COMPATIBILITY TABLE ────────────────────────────────── */
+    .compat-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin-top: 1rem;
+    }
+
+    .compat-table th {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: left;
+      padding: 0.6rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .compat-table td {
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      color: var(--white);
+    }
+
+    .compat-table tr:hover td { background: var(--bg3); }
+
+    .badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.1em;
+      padding: 0.2rem 0.5rem;
+      border-radius: 2px;
+      text-transform: uppercase;
+    }
+
+    .badge-green  { background: rgba(100,200,100,0.12); color: #8ec07c; border: 1px solid rgba(100,200,100,0.25); }
+    .badge-red    { background: var(--red-glow); color: #ff8080; border: 1px solid rgba(230,48,48,0.3); }
+    .badge-yellow { background: rgba(250,189,47,0.1); color: #fabd2f; border: 1px solid rgba(250,189,47,0.25); }
+
+    /* ── DIVIDER ────────────────────────────────────────────── */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 0;
+    }
+
+    /* ── DOWNLOAD CTA ───────────────────────────────────────── */
+    .download-section {
+      background: var(--bg2);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 6rem 2.5rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .download-section::before {
+      content: '';
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 600px; height: 300px;
+      background: radial-gradient(ellipse, rgba(230,48,48,0.08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .download-section h2 {
+      margin-bottom: 0.5rem;
+    }
+
+    .download-section p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 2.5rem;
+      max-width: 480px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .download-meta {
+      display: flex;
+      justify-content: center;
+      gap: 2rem;
+      margin-top: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .download-meta span {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.1em;
+    }
+
+    .download-meta span strong { color: var(--white); }
+
+    /* ── FOOTER ─────────────────────────────────────────────── */
+    footer {
+      padding: 2rem 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    footer p {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    footer a {
+      color: var(--red);
+      text-decoration: none;
+    }
+    footer a:hover { color: #ff6060; }
+
+    .footer-links { display: flex; gap: 1.5rem; }
+    .footer-links a {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-decoration: none;
+      letter-spacing: 0.08em;
+      transition: color 0.2s;
+    }
+    .footer-links a:hover { color: var(--white); }
+
+    /* ── RESPONSIVE ─────────────────────────────────────────── */
+    @media (max-width: 700px) {
+      .stats-bar { display: none; }
+      nav { padding: 0 1.25rem; }
+      .nav-links { display: none; }
+      section { padding: 4rem 1.25rem; }
+      .hero { padding: 80px 1.25rem 4rem; }
+      .download-section { padding: 4rem 1.25rem; }
+      footer { padding: 2rem 1.25rem; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── NAV ──────────────────────────────────────────────────── -->
+<nav>
+  <span class="nav-logo">PTZ // Femako</span>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#actions">Actions</a></li>
+    <li><a href="#install">Install</a></li>
+    <li><a href="#download">Download</a></li>
+    <li><a href="https://github.com/haris2887/PTZ-Controls-Femako" target="_blank">GitHub ↗</a></li>
+  </ul>
+</nav>
+
+<!-- ── HERO ─────────────────────────────────────────────────── -->
+<header class="hero">
+  <div class="hero-badge">Touch Portal Plugin · v1.4</div>
+  <h1>Femako<br><span>PTZ</span><br>Controller</h1>
+  <p class="hero-sub">Native Touch Portal plugin for VISCA over IP camera control. Pan, Tilt, Zoom, Focus and Preset recall — no scripts, no hotkeys, no OBS dependency.</p>
+  <div class="hero-actions">
+    <a href="https://github.com/haris2887/PTZ-Controls-Femako/releases/latest/download/femako-ptz-plugin.tpp"
+       class="btn btn-primary">
+      ⬇ Download Plugin
+    </a>
+    <a href="https://github.com/haris2887/PTZ-Controls-Femako" target="_blank"
+       class="btn btn-outline">
+      ⌥ View on GitHub
+    </a>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat">
+      <span class="stat-num">12</span>
+      <span class="stat-label">Actions</span>
+    </div>
+    <div class="stat">
+      <span class="stat-num">5</span>
+      <span class="stat-label">Presets</span>
+    </div>
+    <div class="stat">
+      <span class="stat-num">TCP</span>
+      <span class="stat-label">VISCA Protocol</span>
+    </div>
+    <div class="stat">
+      <span class="stat-num">Win + Mac</span>
+      <span class="stat-label">Compatible</span>
+    </div>
+  </div>
+</header>
+
+<hr class="divider"/>
+
+<!-- ── FEATURES ─────────────────────────────────────────────── -->
+<section id="features">
+  <div class="section-label">What it does</div>
+  <h2>Full PTZ Control<br>Inside Touch Portal</h2>
+
+  <div class="features-grid">
+    <div class="feature-card">
+      <span class="feature-icon">🎮</span>
+      <div class="feature-title">Hold-to-Move</div>
+      <p class="feature-desc">Tap for a quick burst, hold for continuous movement. Release the button and the camera stops immediately. Works for Pan, Tilt, Zoom and Focus.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">📍</span>
+      <div class="feature-title">Preset Recall</div>
+      <p class="feature-desc">Save and recall up to 5 preset camera positions with a single button press. Perfect for quickly switching between Wide, Zoom, and Audience shots.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">🔍</span>
+      <div class="feature-title">Focus Control</div>
+      <p class="feature-desc">Manual focus near/far with adjustable speed, plus a one-tap Auto Focus toggle. Speed range 1–7 matching the camera's native VISCA capability.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">⚡</span>
+      <div class="feature-title">Stable Under Rapid Input</div>
+      <p class="feature-desc">Built with a command queue and persistent socket architecture. Rapid button tapping won't crash the plugin or drop the Touch Portal connection.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">🔌</span>
+      <div class="feature-title">Native Plugin — No Scripts</div>
+      <p class="feature-desc">Unlike PowerShell workarounds, this is a first-class Touch Portal plugin. Actions are draggable, configurable per button, and visible in the action panel.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feature-icon">⚙️</span>
+      <div class="feature-title">Configurable Speeds</div>
+      <p class="feature-desc">Pan/Tilt speed 1–24, Tilt speed 1–20, Zoom and Focus speed 1–7. Each action has its own per-button speed setting with global defaults in plugin settings.</p>
+    </div>
+  </div>
+</section>
+
+<hr class="divider"/>
+
+<!-- ── ACTIONS ───────────────────────────────────────────────── -->
+<section id="actions">
+  <div class="section-label">Full Action List</div>
+  <h2>12 Actions.<br>All Draggable.</h2>
+  <div class="actions-grid">
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Pan Left</span><span class="action-tag">hold</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Pan Right</span><span class="action-tag">hold</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Tilt Up</span><span class="action-tag">hold</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Tilt Down</span><span class="action-tag">hold</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Zoom In</span><span class="action-tag">hold</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Zoom Out</span><span class="action-tag">hold</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Focus Near</span><span class="action-tag">hold</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Focus Far</span><span class="action-tag">hold</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Auto Focus</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Stop Movement</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Recall Preset 1–5</span></div>
+    <div class="action-pill"><div class="action-dot"></div><span class="action-name">Save Preset 1–5</span></div>
+  </div>
+</section>
+
+<hr class="divider"/>
+
+<!-- ── INSTALL ───────────────────────────────────────────────── -->
+<section id="install">
+  <div class="section-label">Setup Guide</div>
+  <h2>Up and Running<br>in 4 Steps</h2>
+
+  <div class="steps">
+
+    <!-- Step 1 -->
+    <div class="step">
+      <div class="step-line"></div>
+      <div class="step-num"><div class="step-circle">01</div></div>
+      <div class="step-content">
+        <div class="step-title">Install Python 3.11</div>
+        <p class="step-desc">This plugin requires Python 3.11 specifically. Python 3.12+ and 3.14 have compatibility issues with the Touch Portal API dependency.</p>
+        <div class="callout callout-warn">
+          <span class="callout-icon">⚠</span>
+          <span>If you already have Python installed, check your version first. The plugin <strong>will not work on Python 3.12, 3.13, or 3.14</strong> due to a pyee dependency conflict.</span>
+        </div>
+        <p class="step-desc">Download Python 3.11 from <a href="https://www.python.org/downloads/release/python-3119/" target="_blank" style="color:var(--red)">python.org/downloads</a>. During install, make sure you tick:</p>
+        <div class="code-block"><code><span class="code-comment"># Windows installer — CRITICAL checkbox:</span>
+<span class="code-str">✅ Add Python 3.11 to PATH</span>
+<span class="code-str">✅ Install for all users</span></code></div>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="step">
+      <div class="step-line"></div>
+      <div class="step-num"><div class="step-circle">02</div></div>
+      <div class="step-content">
+        <div class="step-title">Install Python Dependencies</div>
+        <p class="step-desc">Open Command Prompt and run the following. If you have multiple Python versions installed, use <code style="font-family:var(--mono);color:var(--red)">py -3.11</code> explicitly.</p>
+
+        <div class="code-block">
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+          <code><span class="code-comment"># Windows (single Python install)</span>
+<span class="code-cmd">pip install</span> touchportal-api <span class="code-str">"pyee&gt;=8,&lt;12"</span></code>
+        </div>
+
+        <div class="code-block">
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+          <code><span class="code-comment"># Windows (multiple Python versions installed)</span>
+<span class="code-cmd">py -3.11 -m pip install</span> touchportal-api <span class="code-str">"pyee&gt;=8,&lt;12"</span></code>
+        </div>
+
+        <div class="code-block">
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+          <code><span class="code-comment"># macOS</span>
+<span class="code-cmd">python3.11 -m pip install</span> touchportal-api <span class="code-str">"pyee&gt;=8,&lt;12"</span></code>
+        </div>
+
+        <p class="step-desc" style="margin-top:0.75rem">Verify the install worked:</p>
+        <div class="code-block">
+          <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+          <code><span class="code-comment"># Should print: OK</span>
+<span class="code-cmd">py -3.11 -c</span> <span class="code-str">"import TouchPortalAPI; print('OK')"</span></code>
+        </div>
+
+        <div class="callout">
+          <span class="callout-icon">ℹ</span>
+          <span>The package installs as <strong>lowercase</strong> <code style="font-family:var(--mono)">touchportal-api</code> but imports in Python as <code style="font-family:var(--mono)">TouchPortalAPI</code> — this is normal.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="step">
+      <div class="step-line"></div>
+      <div class="step-num"><div class="step-circle">03</div></div>
+      <div class="step-content">
+        <div class="step-title">Import the Plugin into Touch Portal</div>
+        <p class="step-desc">Download the <code style="font-family:var(--mono);color:var(--red)">.tpp</code> file from the button below, then import it into Touch Portal.</p>
+        <div class="code-block"><code><span class="code-comment"># In Touch Portal:</span>
+Settings → Plug-ins → Import Plug-in → select femako-ptz-plugin.tpp</code></div>
+        <p class="step-desc" style="margin-top:0.75rem">Restart Touch Portal when prompted. The plugin will appear under <strong>Misc → Femako PTZ</strong> in the action panel.</p>
+      </div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="step">
+      <div class="step-num"><div class="step-circle">04</div></div>
+      <div class="step-content">
+        <div class="step-title">Configure Camera Settings</div>
+        <p class="step-desc">Set your camera's IP address and port in the plugin settings.</p>
+        <div class="code-block"><code><span class="code-comment"># In Touch Portal:</span>
+Settings → Plug-ins → Femako PTZ Controller
+
+Camera IP      : <span class="code-str">192.168.x.x</span>   <span class="code-comment"># your camera's local IP</span>
+Camera Port    : <span class="code-str">1259</span>          <span class="code-comment"># default VISCA port for Femako</span>
+Pan/Tilt Speed : <span class="code-str">12</span>            <span class="code-comment"># 1–24, adjust to taste</span>
+Zoom Speed     : <span class="code-str">5</span>             <span class="code-comment"># 1–7</span></code></div>
+
+        <div class="callout">
+          <span class="callout-icon">✓</span>
+          <span>The plugin shows a <strong>Camera Connection Status</strong> state in Touch Portal. You can display this on a button to confirm the camera is reachable.</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<hr class="divider"/>
+
+<!-- ── COMPATIBILITY ─────────────────────────────────────────── -->
+<section>
+  <div class="section-label">Requirements</div>
+  <h2>Compatibility</h2>
+
+  <table class="compat-table">
+    <thead>
+      <tr>
+        <th>Requirement</th>
+        <th>Version</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Python</td><td>3.11.x</td><td><span class="badge badge-green">Required</span></td></tr>
+      <tr><td>Python 3.14</td><td>Any</td><td><span class="badge badge-red">Not Supported</span></td></tr>
+      <tr><td>Touch Portal</td><td>v3.0 or higher</td><td><span class="badge badge-green">Compatible</span></td></tr>
+      <tr><td>touchportal-api</td><td>1.7.10</td><td><span class="badge badge-green">Required</span></td></tr>
+      <tr><td>pyee</td><td>&gt;= 8.0, &lt; 12.0</td><td><span class="badge badge-yellow">Pinned</span></td></tr>
+      <tr><td>Windows</td><td>10 / 11</td><td><span class="badge badge-green">Supported</span></td></tr>
+      <tr><td>macOS</td><td>Monterey+</td><td><span class="badge badge-green">Supported</span></td></tr>
+      <tr><td>Camera Protocol</td><td>VISCA over IP (TCP)</td><td><span class="badge badge-green">Required</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<hr class="divider"/>
+
+<!-- ── DOWNLOAD CTA ──────────────────────────────────────────── -->
+<div class="download-section" id="download">
+  <div class="section-label" style="justify-content:center">Get it now</div>
+  <h2>Download<br>the Plugin</h2>
+  <p>Free and open source. Import directly into Touch Portal — no build steps required.</p>
+
+  <a href="https://github.com/haris2887/PTZ-Controls-Femako/releases/latest/download/femako-ptz-plugin.tpp"
+     class="btn btn-primary" style="font-size:0.9rem; padding: 1rem 2.5rem;">
+    ⬇ &nbsp;Download femako-ptz-plugin.tpp
+  </a>
+
+  <div class="download-meta">
+    <span><strong>v1.4</strong> · Latest Release</span>
+    <span>Python <strong>3.11</strong> Required</span>
+    <span>Touch Portal <strong>v3.0+</strong></span>
+    <span>VISCA over <strong>TCP</strong></span>
+  </div>
+</div>
+
+<!-- ── FOOTER ────────────────────────────────────────────────── -->
+<footer>
+  <p>Built by <a href="https://github.com/haris2887" target="_blank">haris2887</a> · MIT License · Contributions welcome</p>
+  <div class="footer-links">
+    <a href="https://github.com/haris2887/PTZ-Controls-Femako/issues" target="_blank">Report Issue</a>
+    <a href="https://github.com/haris2887/PTZ-Controls-Femako/releases" target="_blank">Changelog</a>
+    <a href="https://github.com/haris2887/PTZ-Controls-Femako" target="_blank">GitHub</a>
+  </div>
+</footer>
+
+<script>
+  function copyCode(btn) {
+    const block = btn.closest('.code-block');
+    const text = block.querySelector('code').innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy', 1800);
+    });
+  }
+
+  // Animate elements on scroll
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.style.opacity = '1';
+        e.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.feature-card, .step, .action-pill').forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(16px)';
+    el.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+    observer.observe(el);
+  });
+</script>
+</body>
+</html>

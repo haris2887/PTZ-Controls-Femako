@@ -1,0 +1,298 @@
+{
+  "sdk": 6,
+  "version": 100,
+  "name": "Femako PTZ Controller",
+  "id": "com.haris.femako.ptz",
+  "plugin_start_cmd_windows": "%TP_PLUGIN_FOLDER%femako-ptz-plugin\\start.bat",
+  "plugin_start_cmd_mac": "sh %TP_PLUGIN_FOLDER%femako-ptz-plugin/start.sh",
+  "configuration": {
+    "colorDark": "#1a1a2e",
+    "colorLight": "#e94560"
+  },
+  "settings": [
+    {
+      "name": "Camera IP",
+      "type": "text",
+      "default": "192.168.1.100",
+      "readOnly": false
+    },
+    {
+      "name": "Camera Port",
+      "type": "text",
+      "default": "1259",
+      "readOnly": false
+    },
+    {
+      "name": "Pan/Tilt Speed",
+      "type": "text",
+      "default": "12",
+      "readOnly": false
+    },
+    {
+      "name": "Zoom Speed",
+      "type": "text",
+      "default": "5",
+      "readOnly": false
+    }
+  ],
+  "categories": [
+    {
+      "id": "com.haris.femako.ptz.main",
+      "name": "Femako PTZ",
+      "imagepath": "%TP_PLUGIN_FOLDER%femako-ptz-plugin/icon.png",
+      "actions": [
+        {
+          "id": "com.haris.femako.ptz.pan_left",
+          "name": "Pan Left",
+          "prefix": "PTZ",
+          "type": "communicate",
+          "description": "Pan camera left",
+          "hasHoldFunctionality": true,
+          "format": "Pan Left at speed {$com.haris.femako.ptz.pan_left.speed$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.pan_left.speed",
+              "type": "number",
+              "label": "Speed",
+              "default": "12",
+              "minValue": 1,
+              "maxValue": 24
+            }
+          ],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.pan_right",
+          "name": "Pan Right",
+          "prefix": "PTZ",
+          "type": "communicate",
+          "description": "Pan camera right",
+          "hasHoldFunctionality": true,
+          "format": "Pan Right at speed {$com.haris.femako.ptz.pan_right.speed$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.pan_right.speed",
+              "type": "number",
+              "label": "Speed",
+              "default": "12",
+              "minValue": 1,
+              "maxValue": 24
+            }
+          ],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.tilt_up",
+          "name": "Tilt Up",
+          "prefix": "PTZ",
+          "type": "communicate",
+          "description": "Tilt camera up",
+          "hasHoldFunctionality": true,
+          "format": "Tilt Up at speed {$com.haris.femako.ptz.tilt_up.speed$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.tilt_up.speed",
+              "type": "number",
+              "label": "Speed",
+              "default": "12",
+              "minValue": 1,
+              "maxValue": 20
+            }
+          ],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.tilt_down",
+          "name": "Tilt Down",
+          "prefix": "PTZ",
+          "type": "communicate",
+          "description": "Tilt camera down",
+          "hasHoldFunctionality": true,
+          "format": "Tilt Down at speed {$com.haris.femako.ptz.tilt_down.speed$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.tilt_down.speed",
+              "type": "number",
+              "label": "Speed",
+              "default": "12",
+              "minValue": 1,
+              "maxValue": 20
+            }
+          ],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.zoom_in",
+          "name": "Zoom In",
+          "prefix": "PTZ",
+          "type": "communicate",
+          "description": "Zoom camera in",
+          "hasHoldFunctionality": true,
+          "format": "Zoom In at speed {$com.haris.femako.ptz.zoom_in.speed$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.zoom_in.speed",
+              "type": "number",
+              "label": "Speed",
+              "default": "5",
+              "minValue": 1,
+              "maxValue": 7
+            }
+          ],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.zoom_out",
+          "name": "Zoom Out",
+          "prefix": "PTZ",
+          "type": "communicate",
+          "description": "Zoom camera out",
+          "hasHoldFunctionality": true,
+          "format": "Zoom Out at speed {$com.haris.femako.ptz.zoom_out.speed$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.zoom_out.speed",
+              "type": "number",
+              "label": "Speed",
+              "default": "5",
+              "minValue": 1,
+              "maxValue": 7
+            }
+          ],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.stop",
+          "name": "Stop Movement",
+          "prefix": "PTZ",
+          "type": "communicate",
+          "description": "Stop all camera movement",
+          "format": "Stop all PTZ movement",
+          "data": [],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.preset_recall",
+          "name": "Recall Preset",
+          "prefix": "PTZ",
+          "type": "communicate",
+          "description": "Move camera to saved preset position",
+          "format": "Recall Preset {$com.haris.femako.ptz.preset_recall.number$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.preset_recall.number",
+              "type": "choice",
+              "label": "Preset",
+              "default": "1",
+              "valueChoices": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5"
+              ]
+            }
+          ],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.preset_save",
+          "name": "Save Preset",
+          "prefix": "PTZ",
+          "type": "communicate",
+          "description": "Save current camera position as preset",
+          "format": "Save current position as Preset {$com.haris.femako.ptz.preset_save.number$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.preset_save.number",
+              "type": "choice",
+              "label": "Preset",
+              "default": "1",
+              "valueChoices": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5"
+              ]
+            }
+          ],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.focus_near",
+          "name": "Focus Near",
+          "prefix": "Focus",
+          "type": "communicate",
+          "description": "Manually focus camera closer",
+          "hasHoldFunctionality": true,
+          "format": "Focus Near at speed {$com.haris.femako.ptz.focus_near.speed$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.focus_near.speed",
+              "type": "number",
+              "label": "Speed",
+              "default": "4",
+              "minValue": 1,
+              "maxValue": 7
+            }
+          ],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.focus_far",
+          "name": "Focus Far",
+          "prefix": "Focus",
+          "type": "communicate",
+          "description": "Manually focus camera further away",
+          "hasHoldFunctionality": true,
+          "format": "Focus Far at speed {$com.haris.femako.ptz.focus_far.speed$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.focus_far.speed",
+              "type": "number",
+              "label": "Speed",
+              "default": "4",
+              "minValue": 1,
+              "maxValue": 7
+            }
+          ],
+          "tryInline": true
+        },
+        {
+          "id": "com.haris.femako.ptz.focus_auto",
+          "name": "Auto Focus",
+          "prefix": "Focus",
+          "type": "communicate",
+          "description": "Toggle camera auto focus on or off",
+          "format": "Auto Focus {$com.haris.femako.ptz.focus_auto.mode$}",
+          "data": [
+            {
+              "id": "com.haris.femako.ptz.focus_auto.mode",
+              "type": "choice",
+              "label": "Mode",
+              "default": "On",
+              "valueChoices": ["On", "Off"]
+            }
+          ],
+          "tryInline": true
+        }
+      ],
+      "states": [
+        {
+          "id": "com.haris.femako.ptz.state.connection",
+          "type": "text",
+          "desc": "Camera Connection Status",
+          "default": "Disconnected"
+        },
+        {
+          "id": "com.haris.femako.ptz.state.last_action",
+          "type": "text",
+          "desc": "Last PTZ Action",
+          "default": ""
+        }
+      ],
+      "events": []
+    }
+  ]
+}
